@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en" data-ui-mode="dark" data-board-theme="classic">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChessGame-JS Pro — Chess Platform, AI &amp; Analysis</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Navigation Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">♞</span>
+        <div>
+          <h1 class="brand-title">ChessGame-JS <span class="badge-pro">PRO</span></h1>
+          <p class="brand-subtitle">Complete FIDE Rules · Minimax AI · Stockfish Analysis</p>
+        </div>
+      </div>
+
+      <div id="turn" class="status-pill" role="status" aria-live="polite">
+        White's Turn
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-new-game" class="btn btn-primary" title="Start a new game (N)">New Game</button>
+        <button id="btn-restart" class="btn btn-secondary" title="Restart current setup">Restart</button>
+        <button id="btn-flip" class="btn btn-icon" title="Flip board (F)" aria-label="Flip board">⇅</button>
+        <button id="btn-sound" class="btn btn-icon" title="Toggle sound (M)" aria-label="Toggle sound">🔊</button>
+        <button id="btn-ui-mode" class="btn btn-icon" title="Toggle Light/Dark theme" aria-label="Toggle Light/Dark theme">☀️</button>
+        <button id="btn-shortcuts" class="btn btn-icon" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+      </div>
+    </header>
+
+    <!-- Main 2-Column Workspace -->
+    <main class="workspace">
+      <!-- Left/Center Board Stage -->
+      <section class="board-stage" aria-label="Chessboard Stage">
+        <div class="board-and-eval">
+          <!-- Evaluation Bar -->
+          <div class="eval-bar-container" title="Position evaluation (+ favors White, - favors Black)">
+            <div class="eval-bar">
+              <div id="eval-fill" class="eval-fill" style="height: 50%;"></div>
+            </div>
+            <div id="eval-score" class="eval-score">0.0</div>
+            <div id="eval-source-badge" class="eval-source-badge" title="Active evaluation engine">MM</div>
+          </div>
+
+          <div class="board-column">
+            <!-- Top Player Card -->
+            <div id="player-card-top" class="player-card">
+              <div class="player-info">
+                <span id="player-top-dot" class="color-dot color-dot-black"></span>
+                <div>
+                  <div id="player-top-name" class="player-name">Computer (Black)</div>
+                  <div class="captured-row">
+                    <span id="captured-top" class="captured-pieces"></span>
+                    <span id="material-top" class="material-badge"></span>
+                  </div>
+                </div>
+              </div>
+              <div id="clock-top" class="chess-clock">10:00</div>
+            </div>
+
+            <!-- Chessboard + Overlays -->
+            <div id="board-wrapper" class="board-wrapper">
+              <div id="chessboard" class="chessboard" role="grid" aria-label="Chessboard"></div>
+              <svg id="board-arrows" class="board-arrows" viewBox="0 0 800 800" aria-hidden="true"></svg>
+
+              <!-- Promotion Selection Overlay -->
+              <div id="promotion-overlay" class="board-overlay hidden" role="dialog" aria-modal="true" aria-label="Choose promotion piece">
+                <div class="overlay-card promo-card">
+                  <h3>Promote Pawn</h3>
+                  <div id="promotion-choices" class="promo-choices"></div>
+                  <button id="btn-promo-cancel" class="btn btn-secondary btn-sm">Cancel</button>
+                </div>
+              </div>
+
+              <!-- Game Result Overlay -->
+              <div id="result-overlay" class="board-overlay hidden" role="dialog" aria-modal="true" aria-label="Game result">
+                <div class="overlay-card result-card">
+                  <div id="result-icon" class="result-icon">🏆</div>
+                  <h2 id="result-title">Checkmate</h2>
+                  <p id="result-subtitle">White wins the game</p>
+                  <div id="result-meta" class="result-meta"></div>
+                  <div class="result-actions">
+                    <button id="btn-result-new" class="btn btn-primary">New Game</button>
+                    <button id="btn-result-rematch" class="btn btn-secondary">Swap &amp; Rematch</button>
+                    <button id="btn-result-review" class="btn btn-secondary">Review Game</button>
+                    <button id="btn-result-close" class="btn btn-ghost">Inspect Board</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bottom Player Card -->
+            <div id="player-card-bottom" class="player-card active-turn">
+              <div class="player-info">
+                <span id="player-bottom-dot" class="color-dot color-dot-white"></span>
+                <div>
+                  <div id="player-bottom-name" class="player-name">Player (White)</div>
+                  <div class="captured-row">
+                    <span id="captured-bottom" class="captured-pieces"></span>
+                    <span id="material-bottom" class="material-badge"></span>
+                  </div>
+                </div>
+              </div>
+              <div id="clock-bottom" class="chess-clock">10:00</div>
+            </div>
+
+            <!-- Quick Gameplay Controls -->
+            <div class="board-controls">
+              <button id="btn-undo" class="btn btn-secondary btn-sm" title="Undo move (Left Arrow)">↶ Undo</button>
+              <button id="btn-redo" class="btn btn-secondary btn-sm" title="Redo move (Right Arrow)">↷ Redo</button>
+              <button id="btn-hint" class="btn btn-secondary btn-sm" title="Best move suggestion (H)">💡 Hint</button>
+              <button id="btn-clock-pause" class="btn btn-secondary btn-sm" title="Pause or resume clock">⏸ Pause</button>
+              <button id="btn-draw" class="btn btn-secondary btn-sm" title="Agree to a draw">½ Draw</button>
+              <button id="btn-resign" class="btn btn-danger btn-sm" title="Resign current game">⚑ Resign</button>
+            </div>
+
+            <!-- AI / Status Toast Banner -->
+            <div id="status-toast" class="status-toast" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar: Controls, Move History, Analysis, Puzzles, Library -->
+      <aside class="sidebar" aria-label="Game Controls and Analysis">
+        <nav class="sidebar-tabs" role="tablist">
+          <button class="tab-btn active" data-tab="game" role="tab" aria-selected="true">Game</button>
+          <button class="tab-btn" data-tab="analysis" role="tab" aria-selected="false">Analysis</button>
+          <button class="tab-btn" data-tab="puzzles" role="tab" aria-selected="false">Puzzles</button>
+          <button class="tab-btn" data-tab="library" role="tab" aria-selected="false">Profile &amp; Saved</button>
+        </nav>
+
+        <!-- TAB 1: GAME & MOVES -->
+        <div id="tab-game" class="tab-panel active">
+          <div class="panel-section">
+            <h2 class="section-heading">Match Setup</h2>
+            <div class="form-grid">
+              <label class="field">
+                <span>Mode</span>
+                <select id="select-mode">
+                  <option value="pvc">Player vs Computer</option>
+                  <option value="pvp">Player vs Player (Local)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Time Control</span>
+                <select id="select-time-control">
+                  <option value="untimed">Untimed</option>
+                  <option value="bullet1">Bullet 1+0</option>
+                  <option value="blitz3_2">Blitz 3+2</option>
+                  <option value="blitz5">Blitz 5+0</option>
+                  <option value="rapid10">Rapid 10+0</option>
+                  <option value="rapid15_10">Rapid 15+10</option>
+                  <option value="classical30">Classical 30+0</option>
+                </select>
+              </label>
+            </div>
+
+            <div id="ai-settings-group" class="form-grid">
+              <label class="field">
+                <span>AI Engine</span>
+                <select id="select-ai-engine">
+                  <option value="minimax">Educational Minimax (Built-in)</option>
+                  <option value="stockfish">Stockfish Engine (UCI)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>AI Difficulty</span>
+                <select id="select-ai-difficulty">
+                  <option value="beginner">Beginner (Depth 1)</option>
+                  <option value="casual">Casual (Depth 2)</option>
+                  <option value="intermediate">Intermediate (Depth 3)</option>
+                  <option value="advanced">Advanced (Depth 4)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Play As</span>
+                <select id="select-player-color">
+                  <option value="w">White</option>
+                  <option value="b">Black</option>
+                  <option value="random">Random</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Board Theme</span>
+                <select id="select-board-theme">
+                  <option value="classic">Classic Wood</option>
+                  <option value="slate">Slate Blue</option>
+                  <option value="emerald">Emerald Tournament</option>
+                  <option value="midnight">Midnight Dark</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <label class="checkbox-label">
+                <input type="checkbox" id="chk-coordinates" checked>
+                <span>Coordinates</span>
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" id="chk-legal-highlights" checked>
+                <span>Legal Hints</span>
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" id="chk-autoflip">
+                <span>Auto-Flip (PvP)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="opening-bar">
+              <span id="opening-eco" class="eco-badge">A00</span>
+              <span id="opening-name" class="opening-name">Starting Position</span>
+            </div>
+          </div>
+
+          <div class="panel-section history-section">
+            <div class="section-header-row">
+              <h2 class="section-heading">Move History</h2>
+              <span id="move-count-badge" class="muted-text">0 moves</span>
+            </div>
+            <div id="move-history-list" class="move-history-list" role="region" aria-label="Move History">
+              <div class="empty-state">Make a move to begin the game.</div>
+            </div>
+          </div>
+
+          <div class="panel-section architecture-note">
+            <strong>Multiplayer Note:</strong> Local Pass &amp; Play is active. Online real-time multiplayer is scoped as a future backend phase (WebSockets + room state).
+          </div>
+        </div>
+
+        <!-- TAB 2: ANALYSIS & REVIEW -->
+        <div id="tab-analysis" class="tab-panel">
+          <div class="panel-section">
+            <h2 class="section-heading">Engine Status</h2>
+            <div id="engine-status-card" class="engine-status-card">
+              <div class="engine-status-dot" id="engine-status-dot"></div>
+              <div>
+                <div id="engine-status-title" class="engine-status-title">Checking Stockfish...</div>
+                <div id="engine-status-detail" class="engine-status-detail">Educational Minimax AI is always ready offline.</div>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button id="btn-analyze-pos" class="btn btn-primary btn-sm">Analyze Position</button>
+              <button id="btn-best-move" class="btn btn-secondary btn-sm">Show Best Move</button>
+              <button id="btn-game-review" class="btn btn-secondary btn-sm">Run Game Review</button>
+            </div>
+            <div id="analysis-output" class="analysis-output">
+              Click <strong>Analyze Position</strong> for best move, centipawn score, and principal variation.
+            </div>
+          </div>
+
+          <div id="review-summary-section" class="panel-section hidden">
+            <h2 class="section-heading">Game Review Summary</h2>
+            <div id="review-summary-content" class="review-summary-content"></div>
+          </div>
+
+          <div class="panel-section">
+            <h2 class="section-heading">FEN Position</h2>
+            <div class="input-group">
+              <input id="input-fen" type="text" class="text-input" aria-label="FEN string" placeholder="Paste FEN string...">
+              <button id="btn-load-fen" class="btn btn-secondary btn-sm">Load</button>
+              <button id="btn-copy-fen" class="btn btn-secondary btn-sm">Copy</button>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <h2 class="section-heading">PGN Import / Export</h2>
+            <textarea id="input-pgn" class="textarea-input" rows="5" aria-label="PGN notation" placeholder="Paste PGN moves or click Export..."></textarea>
+            <div class="btn-row">
+              <button id="btn-import-pgn" class="btn btn-secondary btn-sm">Import PGN</button>
+              <button id="btn-copy-pgn" class="btn btn-secondary btn-sm">Copy PGN</button>
+              <button id="btn-download-pgn" class="btn btn-secondary btn-sm">Download .pgn</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: PUZZLES & DAILY CHALLENGE -->
+        <div id="tab-puzzles" class="tab-panel">
+          <div class="panel-section">
+            <div class="daily-card">
+              <div>
+                <div class="daily-eyebrow">DAILY CHALLENGE · <span id="daily-date-label"></span></div>
+                <h3 id="daily-puzzle-title">Loading...</h3>
+                <p id="daily-puzzle-theme" class="muted-text"></p>
+              </div>
+              <button id="btn-start-daily" class="btn btn-primary btn-sm">Play Daily</button>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <h2 class="section-heading">Curated Tactical Puzzles</h2>
+            <label class="field">
+              <span>Select Puzzle</span>
+              <select id="select-puzzle"></select>
+            </label>
+            <div id="puzzle-status-box" class="puzzle-status-box">
+              Choose a puzzle or launch today's Daily Challenge to practice tactics.
+            </div>
+            <div class="btn-row">
+              <button id="btn-puzzle-start" class="btn btn-primary btn-sm">Load Puzzle</button>
+              <button id="btn-puzzle-hint" class="btn btn-secondary btn-sm">Puzzle Hint</button>
+              <button id="btn-puzzle-retry" class="btn btn-secondary btn-sm">Retry</button>
+              <button id="btn-puzzle-next" class="btn btn-secondary btn-sm">Next →</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: PROFILE, STATS & SAVED GAMES -->
+        <div id="tab-library" class="tab-panel">
+          <div class="panel-section">
+            <h2 class="section-heading">Local Player Profile</h2>
+            <div class="input-group">
+              <input id="input-player-name" type="text" class="text-input" maxlength="24" aria-label="Player display name" placeholder="Display name">
+              <button id="btn-save-profile" class="btn btn-secondary btn-sm">Save Name</button>
+            </div>
+            <div id="stats-grid" class="stats-grid"></div>
+            <button id="btn-reset-stats" class="btn btn-ghost btn-sm">Reset Local Stats</button>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-header-row">
+              <h2 class="section-heading">Saved Games</h2>
+              <button id="btn-save-game" class="btn btn-primary btn-sm">+ Save Current</button>
+            </div>
+            <div id="saved-games-list" class="saved-games-list">
+              <div class="empty-state">No saved games yet.</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Keyboard Shortcuts Modal -->
+  <div id="shortcuts-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Keyboard Shortcuts</h2>
+        <button id="btn-close-shortcuts" class="btn btn-ghost btn-sm" aria-label="Close">✕</button>
+      </div>
+      <ul class="shortcut-list">
+        <li><kbd>←</kbd> <span>Undo last move</span></li>
+        <li><kbd>→</kbd> <span>Redo undone move</span></li>
+        <li><kbd>F</kbd> <span>Flip chessboard</span></li>
+        <li><kbd>N</kbd> <span>Start new game</span></li>
+        <li><kbd>H</kbd> <span>Show best move hint</span></li>
+        <li><kbd>M</kbd> <span>Toggle sound effects</span></li>
+        <li><kbd>?</kbd> <span>Toggle this help modal</span></li>
+        <li><kbd>Esc</kbd> <span>Deselect square / close dialog</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Optional jQuery preserved for compatibility; core modules use standard DOM -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.2.1/jquery.min.js"></script>
+  <script src="./vendor/chess.umd.js"></script>
+  <script src="./js/pieces.js"></script>
+  <script src="./js/rules.js"></script>
+  <script src="./js/ai-engine.js"></script>
+  <script src="./js/stockfish-adapter.js"></script>
+  <script src="./js/openings.js"></script>
+  <script src="./js/puzzles.js"></script>
+  <script src="./js/sound.js"></script>
+  <script src="./js/clock.js"></script>
+  <script src="./js/storage.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./script.js"></script>
+</body>
+</html>
